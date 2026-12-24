@@ -31,8 +31,34 @@
 #include <sailfishapp.h>
 #include <QGuiApplication>
 #include "fileio.h"
+#include "qcipher.h"
 #include "qzxing.h"
 #include "qqrencode.h"
+
+void migrateLocalStorage()
+{
+    // The new location of the LocalStorage database
+    QDir newDbDir(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation) + "/QML/OfflineStorage/Databases/");
+
+    if(newDbDir.exists())
+        return;
+
+    newDbDir.mkpath(newDbDir.path());
+
+    QString dbname = QString(QCryptographicHash::hash(("harbour-sailotp"), QCryptographicHash::Md5).toHex());
+
+
+
+    // The old LocalStorage database
+    QFile oldDb(QStandardPaths::writableLocation(QStandardPaths::HomeLocation) + "/.local/share/harbour-sailotp/harbour-sailotp/QML/OfflineStorage/Databases/" + dbname + ".sqlite");
+    QFile oldIni(QStandardPaths::writableLocation(QStandardPaths::HomeLocation) + "/.local/share/harbour-sailotp/harbour-sailotp/QML/OfflineStorage/Databases/" + dbname + ".ini");
+
+    qDebug() << "Migrating " + oldDb.fileName() + " to " + newDbDir.absolutePath() + "/" + dbname + ".sqlite";
+
+    // Copy to new Database Location
+    oldDb.copy(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation) + "/QML/OfflineStorage/Databases/" + dbname + ".sqlite");
+    oldIni.copy(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation) + "/QML/OfflineStorage/Databases/" + dbname + ".ini");
+}
 
 int main(int argc, char *argv[])
 {
@@ -50,14 +76,19 @@ int main(int argc, char *argv[])
     translator.load(locale,SailfishApp::pathTo(QString("i18n")).toLocalFile());
     app->installTranslator(&translator);
 
+    // Migrate to new Storage Directory
+    migrateLocalStorage();
+
     // Set some global values
-    app->setOrganizationName("harbour-sailotp");
-    app->setOrganizationDomain("harbour-sailotp");
+    app->setOrganizationName("org.seiichiro0185");
+    app->setOrganizationDomain("org.seiichiro0185");
     app->setApplicationName("harbour-sailotp");
     app->setApplicationVersion(APP_VERSION);
 
     // Register FileIO Class
     qmlRegisterType<FileIO, 1>("harbour.sailotp.FileIO", 1, 0, "FileIO");
+    // Register QCipher Class
+    qmlRegisterType<QCipher, 1>("harbour.sailotp.QCipher", 1, 0, "QCipher");
 
     // Prepare the QML and set Homedir
     view->setSource(SailfishApp::pathTo("qml/harbour-sailotp.qml"));
