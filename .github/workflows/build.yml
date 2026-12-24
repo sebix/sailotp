@@ -2,62 +2,59 @@ name: Github CI build
 
 on:
   push:
-    tags:
-      - '*'
   pull_request:
-    branches:
-      - develop
-      - master
+
 env:
-  RELEASE: 4.4.0.68
+  RELEASE: 5.2.0.15
 
 jobs:
   build:
+    # Branches of this repo are already built by the push event.
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [armv7hl, aarch64, i486]
 
     steps:
-    - uses: actions/checkout@v3
+    - uses: actions/checkout@v7
 
-    - name: Prepare
-      run: mkdir output
-      
-    - name: Build armv7hl
-      id: build_armv7hl
-      uses: coderus/github-sfos-build@master
+    - name: Build ${{ matrix.arch }}
+      uses: coderus/github-sfos-build@sfos5
       with:
         release: ${{ env.RELEASE }}
-        arch: armv7hl
+        arch: ${{ matrix.arch }}
 
-    - name: Build aarch64
-      id: build_aarch64
-      uses: coderus/github-sfos-build@master
-      with:
-        release: ${{ env.RELEASE }}
-        arch: aarch64
-
-    - name: Build i486
-      id: build_i486
-      uses: coderus/github-sfos-build@master
-      with:
-        release: ${{ env.RELEASE }}
-        arch: i486
-      
     - name: Upload build result
-      uses: actions/upload-artifact@v3
+      uses: actions/upload-artifact@v7
       with:
-        name: output-rpms
+        name: rpms-${{ matrix.arch }}
+        path: RPMS/*.rpm
+        if-no-files-found: error
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+    - uses: actions/download-artifact@v8
+      with:
+        pattern: rpms-*
         path: RPMS
+        merge-multiple: true
 
-    - name: Create release
-      if: contains(github.ref, 'release')
+    - name: Attach RPMs to the tag's release
       run: |
-        set -x
-        assets=()
-        for asset in RPMS/*.rpm; do
-          assets+=("-a" "$asset")
-        done
-        tag_name="${GITHUB_REF##*/}"
-        hub release create "${assets[@]}" -m "$tag_name" "$tag_name"
+        # A release may already exist, e.g. created in the web UI or by a re-run.
+        if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+          gh release upload "$GITHUB_REF_NAME" RPMS/*.rpm --clobber
+        else
+          gh release create "$GITHUB_REF_NAME" RPMS/*.rpm --title "$GITHUB_REF_NAME" --verify-tag
+        fi
       env:
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        GH_REPO: ${{ github.repository }}
