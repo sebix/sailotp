@@ -27,6 +27,7 @@ PkgConfigBR:
   - Qt5Multimedia
   - sailfishapp >= 1.0.2
   - libcrypto
+  - zxing
 
 Requires:
   - sailfishsilica-qt5 >= 0.10.9
