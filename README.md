@@ -55,6 +55,7 @@ The following people have contributed to translating SailOTP:
   * French: Romain Tartière (smortex)
   * Italian: Tichy
   * Hungarian: 1Zgp
+  * Norwegian Bokmål: Frank Paul Silye (fsilye)
   * Russian: moorchegue
   * Spanish: p4moedo
   * Swedish: Åke Engelbrektson (eson57)
